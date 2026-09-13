@@ -1,0 +1,147 @@
+#!/usr/bin/env bash
+# rofi-wifi — NetworkManager picker using Dynamic Island rofi theme (pywal + pill radius)
+set -euo pipefail
+
+ROFI_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/rofi"
+QS_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/quickshell/dynamic-island"
+
+# Ensure colors.rasi exists (pywal → island palette)
+if [[ -x "$ROFI_DIR/generate-rofi-theme.sh" ]]; then
+  "$ROFI_DIR/generate-rofi-theme.sh" 2>/dev/null || true
+elif [[ -x "$QS_DIR/scripts/generate-rofi-theme.sh" ]]; then
+  "$QS_DIR/scripts/generate-rofi-theme.sh" 2>/dev/null || true
+fi
+
+# Prefer full island theme (imports colors.rasi, 22px radius, north float)
+THEME=""
+for t in \
+  "$ROFI_DIR/dynamic-island.rasi" \
+  "$QS_DIR/scripts/dynamic-island.rasi" \
+  "$QS_DIR/rofi/dynamic-island.rasi"; do
+  if [[ -f "$t" ]]; then THEME="$t"; break; fi
+done
+
+# Pill-like overrides on top of theme (wifi list, no drun icons needed)
+THEME_STR='
+window {
+  width: 420px;
+  border-radius: 22px;
+  padding: 14px;
+  location: north;
+  anchor: north;
+  y-offset: 54px;
+}
+inputbar { border-radius: 17px; padding: 8px 14px; }
+listview { lines: 12; spacing: 4px; scrollbar: false; }
+element { border-radius: 10px; padding: 8px 10px; }
+'
+
+rofi_cmd() {
+  if [[ -n "$THEME" ]]; then
+    # -theme loads colors + layout; -theme-str reinforces pill geometry
+    rofi -dmenu -i -theme "$THEME" -theme-str "$THEME_STR" "$@"
+  else
+    # Fallback if theme files missing: dark rounded
+    rofi -dmenu -i -theme-str "
+      * { background-color: #1a1a1e; text-color: #e4e4e7; }
+      window { background-color: #1a1a1e; border-radius: 22px; padding: 14px; width: 420px;
+               location: north; anchor: north; y-offset: 54px; }
+      inputbar { background-color: #27272a; border-radius: 17px; padding: 8px 14px; }
+      element selected { background-color: #3b82f6; text-color: #ffffff; border-radius: 10px; }
+      ${THEME_STR}
+    " "$@"
+  fi
+}
+
+notify() {
+  command -v notify-send >/dev/null 2>&1 && notify-send -a "Wi-Fi" "$@" || true
+}
+
+wifi_state() {
+  nmcli -t -f WIFI g 2>/dev/null | head -1 | tr '[:upper:]' '[:lower:]'
+}
+enable_wifi()  { nmcli radio wifi on  >/dev/null 2>&1 || true; }
+disable_wifi() { nmcli radio wifi off >/dev/null 2>&1 || true; }
+
+scan_list() {
+  nmcli device wifi rescan >/dev/null 2>&1 || true
+  sleep 0.7
+  nmcli -t -f IN-USE,SSID,SIGNAL,SECURITY device wifi list 2>/dev/null \
+    | awk -F: 'length($2) {
+        mark = ($1 == "*" || $1 == "yes") ? "✓ " : "  "
+        sec  = ($4 == "" || $4 == "--") ? "open" : $4
+        printf "%s%s\t%s%%\t%s\n", mark, $2, $3, sec
+      }' \
+    | sort -t$'\t' -k2 -nr
+}
+
+main_menu() {
+  local state toggle list choice
+  state=$(wifi_state)
+  if [[ "$state" == enabled* ]]; then
+    toggle="󰖪  Disable Wi-Fi"
+  else
+    toggle="󰖩  Enable Wi-Fi"
+  fi
+
+  enable_wifi
+  list=$(scan_list || true)
+
+  if [[ -z "${list}" ]]; then
+    choice=$(printf '%s\n%s\n' "$toggle" "↻  Rescan" | rofi_cmd -p "Wi-Fi" || true)
+  else
+    choice=$(printf '%s\n%s\n%s\n' "$toggle" "↻  Rescan" "$list" | rofi_cmd -p "Wi-Fi" || true)
+  fi
+  [[ -z "${choice:-}" ]] && exit 0
+
+  case "$choice" in
+    "󰖩  Enable Wi-Fi")  enable_wifi;  notify "Wi-Fi enabled";  exit 0 ;;
+    "󰖪  Disable Wi-Fi") disable_wifi; notify "Wi-Fi disabled"; exit 0 ;;
+    "↻  Rescan")        exec "$0" ;;
+  esac
+
+  local ssid
+  ssid=$(printf '%s' "$choice" | sed 's/^[✓ ]*//' | cut -f1 | sed 's/[[:space:]]*$//')
+  [[ -z "$ssid" ]] && exit 1
+  connect_ssid "$ssid" "$choice"
+}
+
+connect_ssid() {
+  local ssid="$1" row="${2:-}"
+
+  if nmcli -g NAME connection 2>/dev/null | grep -Fxq "$ssid"; then
+    if nmcli connection up id "$ssid" >/dev/null 2>&1; then
+      notify "Connected" "Connected to ${ssid}"
+    else
+      notify "Wi-Fi" "Failed to activate “${ssid}”"
+      exit 1
+    fi
+    exit 0
+  fi
+
+  local pass=""
+  if ! printf '%s' "$row" | grep -qiE $'\topen$|[[:space:]]open$'; then
+    pass=$(rofi_cmd -password -p "Password · ${ssid}" || true)
+  fi
+
+  local out
+  if [[ -n "${pass}" ]]; then
+    out=$(nmcli device wifi connect "$ssid" password "$pass" 2>&1) || true
+  else
+    out=$(nmcli device wifi connect "$ssid" 2>&1) || true
+  fi
+
+  if printf '%s' "$out" | grep -qiE 'successfully|connected'; then
+    notify "Connected" "Connected to ${ssid}"
+  else
+    notify "Wi-Fi" "Could not connect to “${ssid}”"
+    if command -v plasmawindowed >/dev/null 2>&1; then
+      plasmawindowed org.kde.plasma.networkmanagement &
+    elif command -v nm-connection-editor >/dev/null 2>&1; then
+      nm-connection-editor &
+    fi
+    exit 1
+  fi
+}
+
+main_menu

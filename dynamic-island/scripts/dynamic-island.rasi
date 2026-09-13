@@ -1,0 +1,78 @@
+// Dynamic Island — matching rofi theme.
+// Colors come from colors.rasi (regenerated from pywal16 on every
+// wallpaper change). Layout/typography here is static — same rounded
+// pill language, accent-highlighted selection, floating near the top
+// of the screen like a natural extension of the island itself.
+
+@import "colors.rasi"
+
+* {
+    background-color: transparent;
+    text-color:        @foreground;
+    font:               "JetBrainsMono Nerd Font 11";
+}
+
+window {
+    transparency:    "real";
+    background-color: @background;
+    border:            1px;
+    border-color:      @background-alt;
+    border-radius:      22px;
+    padding:            14px;
+    width:               420px;
+    location:            north;
+    anchor:              north;
+    y-offset:            54px;
+}
+
+mainbox {
+    background-color: transparent;
+    spacing: 10px;
+    children: [ "inputbar", "listview" ];
+}
+
+inputbar {
+    background-color: @background-alt;
+    border-radius:      17px;
+    padding:             8px 14px;
+    children:            [ "entry" ];
+}
+
+entry {
+    placeholder:        "Search apps…";
+    placeholder-color:  #71717a;
+    text-color:          @foreground;
+    font:                "JetBrainsMono Nerd Font 12";
+}
+
+listview {
+    background-color: transparent;
+    columns:            1;
+    lines:               8;
+    spacing:             4px;
+    fixed-height:        false;
+    scrollbar:           false;
+}
+
+element {
+    background-color: transparent;
+    text-color:         @foreground;
+    border-radius:       10px;
+    padding:             8px 10px;
+    orientation:         horizontal;
+    spacing:             10px;
+}
+
+element selected {
+    background-color: @selected;
+    text-color:         #ffffff;
+}
+
+element-icon {
+    size:               22px;
+    vertical-align:      0.5;
+}
+
+element-text {
+    vertical-align: 0.5;
+}

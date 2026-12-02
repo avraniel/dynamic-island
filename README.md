@@ -1,4 +1,17 @@
-# Dynamic Island — Quickshell (KDE Plasma / Wayland)
+<div align="center">
+
+# Dynamic Island
+
+**A pill-shaped desktop experience with adaptive theming for KDE Plasma.**
+
+![Platform](https://img.shields.io/badge/Platform-Wayland-2563EB?style=for-the-badge) ![Technology](https://img.shields.io/badge/Technology-Quickshell-E63946?style=for-the-badge)
+
+[Releases](https://github.com/avraniel/dynamic-island/releases) · [Issues](https://github.com/avraniel/dynamic-island/issues)
+
+</div>
+
+---
+
 <img width="2560" height="1438" alt="Screenshot_20260913_165319" src="https://github.com/user-attachments/assets/8d376c17-869a-41d4-8f3e-eb90f2ec0198" />
 <img width="2555" height="1438" alt="Screenshot_20260913_165306" src="https://github.com/user-attachments/assets/4cd7e2cc-1337-408d-ae9d-111e23376e40" />
 <img width="2560" height="1437" alt="Screenshot_20260913_165159" src="https://github.com/user-attachments/assets/0b61a5dd-4b5a-4932-9173-760e0f2540ad" />
@@ -27,6 +40,8 @@ dynamic-island/
 ```
 
 ## Install
+
+Back up your existing Quickshell configuration and review the installer before running it.
 
 ```bash
 unzip dynamic-island.zip
